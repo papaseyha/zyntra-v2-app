@@ -103,6 +103,12 @@ body{background:#f3f4f7;color:#171b25}main{padding-left:14px;padding-right:14px}
 #signal .signal-history-row .row{flex-wrap:wrap;gap:5px}
 #signal .signal-history-row .side-buy{color:#087b38}#signal .signal-history-row .side-sell{color:#d70028}
 #signal .signal-history-row .history-outcome{color:#5a6472;background:#f0f2f5;padding:4px 6px;border-radius:7px;font-size:10px}
+#signal .signal-history-row .history-outcome.closed{color:#5a6472;background:#f0f2f5}
+#signal .signal-history-row .history-outcome.stop{color:#b42334;background:#fcebed}
+#signal .signal-history-row .history-trail{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:7px 0 2px;font-size:10px;font-weight:700}
+#signal .signal-history-row .history-trail .target{padding:4px 7px;border-radius:6px;color:#087b38;background:#e5f5eb}
+#signal .signal-history-row .history-trail .stop{padding:4px 7px;border-radius:6px;color:#b42334;background:#fcebed}
+#signal .signal-history-row .history-trail .arrow{color:#6b7280}
 #signal .signal-history-row .history-prices{font-size:11px;line-height:1.55;margin-top:5px;color:#495363}
 #signal .signal-history-row small{display:block;margin-top:4px;font-size:10px}
 @media(max-width:350px){#signal .analysis-body{padding:9px}#signal .analysis-head{padding:12px 9px;gap:6px}#signal .analysis-head>svg{width:23px}#signal .signal-layout{gap:6px}#signal .signal-levels>div{padding:5px}#signal .chart-frame{height:340px}}
@@ -187,11 +193,26 @@ function renderSignalHistory(d){
     const outcome=document.createElement('span');outcome.className='history-outcome';
     const legacy=/^xauusd_m5_\d/.test(String(x.eventId))&&['WAITING_ENTRY','ACTIVE','TP1_HIT','TP2_HIT'].includes(x.outcome);
     outcome.textContent=legacy?'Legacy · not updated':statusLabels[x.outcome]||'Not tracked';
+    const hits=[x.hitTp1,x.hitTp2,x.hitTp3].map((hit,i)=>hit===true?'TP'+(i+1):null).filter(Boolean);
+    const afterTarget=!legacy&&x.outcome==='SL_HIT'&&hits.length>0;
+    if(x.outcome==='SL_HIT')outcome.className+=' '+(afterTarget?'closed':'stop');
+    if(afterTarget)outcome.textContent='Closed';
     top.append(side,outcome);
     const p=document.createElement('div');p.className='history-prices';
     p.textContent='Entry '+signalPrice(x.entry)+' · SL '+signalPrice(x.stopLoss)+' · '+(x.tp1!=null?'TP1 '+signalPrice(x.tp1)+' · TP2 '+signalPrice(x.tp2)+' · TP3 '+signalPrice(x.tp3):'TP '+signalPrice(x.takeProfit));
     const dt=document.createElement('small');dt.textContent=signalDate(x.occurredAt)+' ICT';
-    r.append(top,p,dt);root.append(r);
+    r.append(top,p);
+    if(afterTarget){
+      const trail=document.createElement('div');trail.className='history-trail';
+      for(const label of hits){
+        const b=document.createElement('span');b.className='target';b.textContent=label+' HIT';
+        trail.append(b);
+      }
+      const arrow=document.createElement('span');arrow.className='arrow';arrow.textContent='→';
+      const stop=document.createElement('span');stop.className='stop';stop.textContent='SL HIT';
+      trail.append(arrow,stop);r.append(trail);
+    }
+    r.append(dt);root.append(r);
   }
 }
 async function signals(){
